@@ -44,7 +44,7 @@ def validate(row, group):
         raise ValueError("BOM分组与文件名不一致")
     if not number(row.get("BOM数值排序")):
         raise ValueError("无效排序值")
-    if row.get("design_mode") not in (None, "R", "MODEL", "XTAL"):
+    if row.get("design_mode") not in (None, "R", "RZ", "C", "MODEL", "XTAL"):
         raise ValueError("未知匹配模式")
     params = row.get("params")
     if not isinstance(params, dict):

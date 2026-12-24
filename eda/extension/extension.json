@@ -1,13 +1,53 @@
 {
- "name":"partsdesk-community","uuid":"0e96f85b7aea42d4aa733ff69ece2c69",
- "displayName":"PartsDesk 社区版","version":"0.1.0","publisher":"PartsDesk",
- "description":"本机物料库预览、规范化当前原理图并导出设计 BOM",
- "engines":{"eda":"^4.1.128"},"categories":"Other","keywords":["BOM"],
- "activationEvents":{},"entry":"./dist/index","dependentExtensions":{},
- "headerMenus":{"sch":[{"id":"partsdeskMenu","title":"物料规范化（社区）","menuItems":[
- {"id":"pdDefault","title":"一键规范化与导出 BOM","registerFn":"normalize"},
- {"id":"pdPreview","title":"仅预览，不写回","registerFn":"preview"},
- {"id":"pd0603","title":"本次最小封装 0603","registerFn":"min0603"},
- {"id":"pd0805","title":"本次最小封装 0805","registerFn":"min0805"}
- ]}]}
+  "name": "partsdesk-community",
+  "uuid": "0e96f85b7aea42d4aa733ff69ece2c69",
+  "displayName": "PartsDesk 社区版",
+  "version": "0.2.0",
+  "publisher": "PartsDesk",
+  "description": "本机物料库预览、规范化当前原理图并导出设计 BOM",
+  "engines": {
+    "eda": "^4.1.128"
+  },
+  "categories": "Other",
+  "keywords": [
+    "BOM"
+  ],
+  "activationEvents": {},
+  "entry": "./dist/index",
+  "dependentExtensions": {},
+  "headerMenus": {
+    "sch": [
+      {
+        "id": "partsdeskMenu",
+        "title": "物料规范化（社区）",
+        "menuItems": [
+          {
+            "id": "pdDefault",
+            "title": "一键规范化与导出 BOM",
+            "registerFn": "normalize"
+          },
+          {
+            "id": "pdPreview",
+            "title": "仅预览，不写回",
+            "registerFn": "preview"
+          },
+          {
+            "id": "pd0402",
+            "title": "本次最小封装 0402",
+            "registerFn": "min0402"
+          },
+          {
+            "id": "pd0603",
+            "title": "本次最小封装 0603",
+            "registerFn": "min0603"
+          },
+          {
+            "id": "pd0805",
+            "title": "本次最小封装 0805",
+            "registerFn": "min0805"
+          }
+        ]
+      }
+    ]
+  }
 }

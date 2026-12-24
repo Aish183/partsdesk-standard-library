@@ -77,7 +77,7 @@ def current(r):
 
 def package_size(text):
     s = text.strip().upper()
-    tagged = re.fullmatch(r"[A-Z]{2,4}_([RC](?:0402|0603|0805|1206))_NS", s)
+    tagged = re.fullmatch(r"[A-Z]{2,4}_([RC](?:0201|0402|0603|0805|1206))_NS", s)
     if tagged:
         s = tagged[1]
     if s in {"RES-TH_BD2.7-L6.2-P10.20-D0.4","D2.7X6.2-P10.2"}:
@@ -106,14 +106,23 @@ def resolve(r, value, package, lib, minimum, notes):
         else:
             raise ValueError("位号类别不一致")
     kind = next(iter(kinds))
-    if re.search(r"(?<![0-9])(?:01005|0201)(?![0-9])",package):
-        raise ValueError("实际封装 0201 或 01005 低于项目下限")
+    if re.search(r"(?<![0-9])01005(?![0-9])",package):
+        raise ValueError("01005 不在支持范围")
+    if re.search(r"(?<![0-9])0201(?![0-9])", package):
+        if minimum != "0201":
+            raise ValueError(f"实际封装 0201 低于项目下限 {minimum}")
+        if kind in ("R", "C") and not re.fullmatch(
+                r"(?:[RC]?0201(?:_[1-9][0-9]?)?|[RC]0201_L0\.6-W0\.3(?:-[A-Z0-9.]+)*|[A-Z]{2,4}_[RC]0201_NS)", package.upper()):
+            raise ValueError("0201 封装需核对焊盘")
+        mark = re.search(r"(?:^|_)([RC])0201", package.upper())
+        if mark and kind in ("R", "C") and mark[1] != kind:
+            raise ValueError("0201 封装与器件类型冲突，需核对焊盘")
     if kind == "C":
         polar = design_special.resolve(r, kind, value, package, lib, minimum, notes)
         if polar:
             return polar
     if kind not in ("R", "C"):
-        led_size = re.match(r"(?:LED|D|FB|L)(0402|0603|0805)(?:[-_]|$)", package, re.I)
+        led_size = re.match(r"(?:LED|D|FB|L)(0201|0402|0603|0805)(?:[-_]|$)", package, re.I)
         if led_size and rules.pkg_rank(led_size[1]) < rules.pkg_rank(minimum):
             raise ValueError("实际封装低于项目最小封装")
         special = design_special.resolve(r, kind, value, package, lib, minimum, notes)
@@ -128,6 +137,9 @@ def resolve(r, value, package, lib, minimum, notes):
             canonical = design_defaults.MODEL_ALIASES.get((value,package),design_defaults.ALIASES.get(package, package))
             if all(m["品种简称"]=="FB" for m in matches):
                 canonical = design_special.size(package,"FB")
+                if package.upper() == "R0201" and kind in ("B", "FB", "L"):
+                    canonical = "0201"
+                    notes.append("按磁珠完整型号及 0201 尺寸关联，请核对焊盘")
                 if any(r["_raw"].get(k) for k in ("测试频率","额定电流","阻抗","直流电阻","DCR")):
                     raise ValueError("磁珠型号与额外电气要求需核对")
             if canonical != package:
@@ -142,6 +154,8 @@ def resolve(r, value, package, lib, minimum, notes):
             notes.append("按完整磁珠型号关联，未推断电流")
         if not package:
             notes.append("按型号补标准封装")
+        if matches[0]["封装尺寸"] == "0201" and not package:
+            raise ValueError("0201 需明确封装，不自动选用")
         return matches[0]
 
     is_r = kind == "R"
@@ -178,7 +192,7 @@ def resolve(r, value, package, lib, minimum, notes):
         notes.append("电容使用 R 前缀封装，需核对实际焊盘")
     sizes, params = set(), {}
     if package:
-        tagged = re.fullmatch(r"[A-Z]{2,4}_([RC])(?:0402|0603|0805|1206)_NS", package.upper())
+        tagged = re.fullmatch(r"[A-Z]{2,4}_([RC])(?:0201|0402|0603|0805|1206)_NS", package.upper())
         if tagged:
             if tagged[1] != kind:
                 raise ValueError("封装标识与器件类别冲突")
@@ -313,11 +327,22 @@ def board_feature(row, value, fp):
     return ""
 
 
-def normalize(rows, lib, minimum="0402"):
+SMT = "0201 需 SMT 贴装"
+
+
+def smt_summary(audit):
+    fit = [ref for row in audit if row["装配"] == "FIT" and row["工艺提示"]
+           for ref in bom.split_refs(row["位号"])]
+    if not fit:
+        return ""
+    return f"{SMT}，含待核共 {len(fit)} 个位号（{', '.join(fit[:8])}{'…' if len(fit)>8 else ''}）"
+
+
+def normalize(rows, lib, minimum="0201"):
     if not rows:
         raise ValueError("未找到器件，未输出空 BOM")
-    if minimum not in rules.AUTO_PACKAGES:
-        raise ValueError("最小封装支持 0402、0603、0805")
+    if minimum not in rules.MINIMUMS:
+        raise ValueError("最小封装支持 0201、0402、0603、0805")
     seen = Counter(ref.upper() for r in rows for ref in bom.split_refs(r.get("ref")))
     audit, groups, changes = [], defaultdict(list), {}
     for r in rows:
@@ -369,7 +394,11 @@ def normalize(rows, lib, minimum="0402"):
             groups[sku, state, fp].extend(refs)
             if "_id" in r:
                 changes[r["_id"]] = {"ERP_ID": sku, "规格型号": spec}
-        audit.append({"页": raw.get("页", ""), "源行": r["_line"], "位号": r.get("ref", ""),
+        small = (m and m["封装尺寸"] == "0201") or re.search(r"(?<![0-9])0201(?![0-9])", package)
+        hint = SMT if small and state != "DNP" else ""
+        if hint:
+            notes.append(hint)
+        audit.append({"工艺提示": hint, "页": raw.get("页", ""), "源行": r["_line"], "位号": r.get("ref", ""),
                       "当前值": value, "原封装": package, "原数量": qty, "装配": state,
                       "处理": status, "原自用料号": r.get("sku", ""), "原规格": r.get("spec", ""),
                       "ERP_ID": sku, "规格型号": spec, "待核原因": error, "说明": "，".join(notes),
@@ -386,7 +415,8 @@ def normalize(rows, lib, minimum="0402"):
         refs = sorted(groups[sku, state, fp], key=lambda ref: re.sub(r"\d+", lambda n: n[0].zfill(10), ref))
         result.append({"分组": m["BOM分组"], "品名": m["品名"], "ERP_ID": sku, "位号": ",".join(refs),
                        "Value": m["Value"], "规格型号": m["规格型号"], "封装": fp, "标准尺寸": m["封装尺寸"],
-                       "装配": state, "设计数量": len(refs), "实装数量": len(refs) if state == "FIT" else 0})
+                       "装配": state, "设计数量": len(refs), "实装数量": len(refs) if state == "FIT" else 0,
+                       "工艺提示": SMT if m["封装尺寸"] == "0201" and state == "FIT" else ""})
     return result, audit, changes
 
 
@@ -436,7 +466,7 @@ def apply_confirmations(file, rows, digest):
         raise ValueError("存在图纸中没有的确认位号")
 
 
-def run(path, dest, minimum="0402", copy=False, confirm=None, defaults="auto"):
+def run(path, dest, minimum="0201", copy=False, confirm=None, defaults="auto"):
     digest = hashlib.sha256(path.read_bytes() + minimum.encode()).hexdigest()
     rows, project = read_input(path)
     lib = catalog()
@@ -466,7 +496,7 @@ def run(path, dest, minimum="0402", copy=False, confirm=None, defaults="auto"):
         write_table(dest / "板面特征.csv", features, list(audit[0]))
     name = "设计BOM_部分已确认.csv" if pending else "设计BOM.csv"
     write_table(dest / name, result, ["分组","品名","ERP_ID","位号","Value","规格型号","封装",
-                                      "标准尺寸","装配","设计数量","实装数量"])
+                                      "标准尺寸","装配","设计数量","实装数量","工艺提示"])
     write_table(dest / "变更对照.csv", audit, list(audit[0]))
     write_table(dest / "待核清单.csv", pending, list(audit[0]))
     grouped = confirmation_sheet(pending, digest)
@@ -474,6 +504,8 @@ def run(path, dest, minimum="0402", copy=False, confirm=None, defaults="auto"):
     summary = (f"{path.name} 共 {len(rows)} 行，已规范 {len(rows)-len(pending)-len(features)} 行，板面特征 {len(features)} 行，待核 {len(pending)} 行，合并为 {len(grouped)} 组。\n"
                f"最小封装 {minimum}。设计 BOM 共 {len(result)} 组，已确认实装 {sum(g['实装数量'] for g in result)} 件。\n"
                "设计 BOM 仅含已确认行。待核项可填写分组确认表，或补齐原图后重跑。DNP 不计入实装。\n")
+    if smt_summary(audit):
+        summary += smt_summary(audit) + "\n"
     if caps is None or caps:
         count = sum("容值与封装默认规格" in a["说明"] for a in audit)
         summary += f"电容默认规则补齐 {count} 行电容。以变更对照为准，仍需按实际电路检查裕量。\n"
@@ -488,7 +520,7 @@ def run(path, dest, minimum="0402", copy=False, confirm=None, defaults="auto"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
-    parser.add_argument("--min-package", choices=rules.AUTO_PACKAGES, default="0402")
+    parser.add_argument("--min-package", choices=rules.MINIMUMS, default="0201")
     parser.add_argument("--copy", action="store_true", help="另存 epro2 属性副本")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--confirm", type=Path, help="已填写的分组确认.csv")

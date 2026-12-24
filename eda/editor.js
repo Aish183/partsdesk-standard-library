@@ -104,6 +104,6 @@ var edaEsbuildExportName = (() => {
   }
   catch(e){await eda.sys_Dialog.showInformationMessage(e.message,"物料规范化未完成");return {ok:false,message:e.message}}
  }
- return {activate:()=>{},normalize:()=>start("0402"),preview:()=>start("0402",true),
+ return {activate:()=>{},normalize:()=>start("0201"),preview:()=>start("0201",true),min0402:()=>start("0402"),
   min0603:()=>start("0603"),min0805:()=>start("0805")}
 })()

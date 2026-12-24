@@ -24,7 +24,7 @@ SCALES={"":1,"k":1e3,"m":1e-3,"M":1e6,"u":1e-6,"n":1e-9,"p":1e-12}
 def size(fp, family):
     s=fp.strip().upper().replace("×","X")
     if family in COILS | {"FB"}:
-        m=re.fullmatch(r"(?:L|FB)?(0402|0603|0805|1008|1206|1210)(?:_\d+)?",s)
+        m=re.fullmatch(r"(?:L|FB)?(0201|0402|0603|0805|1008|1206|1210)(?:_\d+)?",s)
         if m:
             return m[1]
         m=re.fullmatch(r"(?:SMD,)?(\d+(?:\.\d+)?)X(\d+(?:\.\d+)?)MM",s)
@@ -123,7 +123,7 @@ def resolve(r, kind, value, fp, lib, minimum, notes):
         cats={family} if label or verified else COILS
         key="ind_h"
         need=["tol_pct"]
-        if "LP" in cats and not (pkg in ("0402","0603","0805","L0402","L0603","L0805") and not label):
+        if "LP" in cats and not (pkg in ("0201","0402","0603","0805","L0201","L0402","L0603","L0805") and not label):
             need.insert(0,"isat_a")
         code=re.search(r"(\d+)R(\d+)",pkg)
         if code and not math.isclose(float(code[1]+"."+code[2])*1e-6,val):
@@ -149,7 +149,7 @@ def resolve(r, kind, value, fp, lib, minimum, notes):
             raise ValueError("电容另有介质、ESR 或纹波要求")
     if not fp:raise ValueError("需提供实际封装")
     pack=size(fp,family)
-    if pack in {"0402","0603","0805"} and rules.pkg_rank(pack)<rules.pkg_rank(minimum):
+    if pack in rules.MINIMUMS and rules.pkg_rank(pack)<rules.pkg_rank(minimum):
         raise ValueError("实际封装低于项目最小尺寸")
     if pack!=fp:notes.append("识别封装 "+pack)
     attrs={key:val}

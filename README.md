@@ -2,7 +2,7 @@
 
 原理图里的电阻从 10k 改成 47k，料号却还指向旧值？PartsDesk 按当前设计参数核对自用料号和规格，把同类器件排在一起，输出可追溯的设计 BOM。
 
-**v0.1.0** 收录 983 种物料、96 个品种、22 个 BOM 大类。支持嘉立创 EDA 专业版、CSV、TSV、JSON 网表和可选的 XLSX 输入。可以和 [jlc-eda-pro 绘图技能](https://github.com/Aish183/jlc-eda-pro-skill) 搭配，命令行也能独立使用。
+**v0.2.0** 收录 1060 种物料、96 个品种、22 个 BOM 大类。支持嘉立创 EDA 专业版、CSV、TSV、JSON 网表和可选的 XLSX 输入。可以和 [jlc-eda-pro 绘图技能](https://github.com/Aish183/jlc-eda-pro-skill) 搭配，命令行也能独立使用。
 
 [下载物料表与 SQLite](https://github.com/Aish183/partsdesk-standard-library/releases/latest) · [浏览物料](catalog/) · [电容默认值](rules/design_defaults.json) · [贡献一颗料或一个反例](CONTRIBUTING.md)
 
@@ -22,9 +22,11 @@ python3 -B scripts/normalize_design.py examples/demo.csv
 | R3 | 同上，标为 DNP | 另列，实装 0 |
 | C1 | 100nF，0402 | 通用默认 100nF 0402 ±10% 16V X7R |
 | C2 | 100nF 50V，0402 | 保留 50V 要求，等待补充精度和介质 |
-| R4 | 10k，0201 | 低于封装下限，待核 |
+| R4 | 10k，0201 | R.0201.10K.1P，工艺提示为「0201 需 SMT 贴装」 |
 
-默认优先 0402、0603、0805。可加 `--min-package 0603`。已有封装不会自动更换。可加 `--defaults off` 关闭通用电容默认值。输入文件同名的 `.defaults.json` 可以按 [通用模板](rules/design_defaults.json) 覆盖本项目电容规则。若 Value 字段存在，请改这个字段，清空后不会回退到旧料号。
+已明确 0201 时正常关联。预览、变更对照和设计 BOM 提示 SMT，DNP 不计入贴装。新增 61 种电阻、15 种电容和 1 种磁珠。100nF 0201 的设计默认值为 10V X5R ±10%，1µF 为 6.3V X5R ±20%。请核对电路耐压及降额。升级后请重新导入本机生成的扩展。
+
+未指定封装仍按 0402、0603、0805 选取。项目指定最小 0402 时用 `--min-package 0402`，0201 会列为待核。01005 仍禁用。可加 `--min-package 0603`。已有封装不会自动更换。可加 `--defaults off` 关闭通用电容默认值。输入文件同名的 `.defaults.json` 可以按 [通用模板](rules/design_defaults.json) 覆盖本项目电容规则。若 Value 字段存在，请改这个字段，清空后不会回退到旧料号。
 
 ```sh
 python3 -B scripts/normalize_design.py board.epro2 --copy

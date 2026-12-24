@@ -16,7 +16,7 @@ class DesignTest(unittest.TestCase):
     def setUpClass(cls):
         cls.lib = n.catalog()
 
-    def solve(self, *props, minimum="0402"):
+    def solve(self, *props, minimum="0201"):
         rows = [n.row_from(p,i) for i,p in enumerate(props,1)]
         return n.normalize(rows, self.lib, minimum)[:2]
 
@@ -182,7 +182,7 @@ class CommonPartsTest(unittest.TestCase):
         self.assertFalse(self.one("R3","10k","RES-TH_BD2.7-L6.2-P7.62-D0.4")["ERP_ID"])
         self.assertFalse(self.one("C1","1uF","CAP-TH_BD5.0-P2.00-D0.8-FD")["ERP_ID"])
         self.assertEqual(self.one("YR92,MR113","75kΩ","R0402")["ERP_ID"],"R.0402.75K.1P")
-        self.assertFalse(self.one("YR92,MR113","75kΩ","R0201")["ERP_ID"])
+        self.assertEqual(self.one("YR92,MR113","75kΩ","R0201")["ERP_ID"],"R.0201.75K.1P")
         self.assertFalse(self.one("YR92,YC113","75kΩ","R0402")["ERP_ID"])
         self.assertTrue(self.one("U6","LM4871N","PDIP-8_L9.5-W6.4-P2.54-LS7.6-BL")["ERP_ID"])
         self.assertFalse(self.one("U6","LM4871N","SOIC-8")["ERP_ID"])

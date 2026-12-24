@@ -14,7 +14,7 @@ OUT=HOME/'BOM'
 
 def plan(data,schematic,minimum,stage):
     if not re.fullmatch(r'[0-9a-fA-F-]{8,80}',schematic): raise ValueError('原理图编号无效')
-    if minimum not in ('0402','0603','0805') or stage not in ('preview','verify'):
+    if minimum not in ('0201','0402','0603','0805') or stage not in ('preview','verify'):
         raise ValueError('参数无效')
     with tempfile.TemporaryDirectory() as tmp:
         snapshot=Path(tmp)/'snapshot.epro2'
@@ -80,8 +80,9 @@ def plan(data,schematic,minimum,stage):
     n.write_table(folder/'变更对照.csv',audit,list(audit[0]))
     n.write_table(folder/'待核清单.csv',pending,list(audit[0]))
     n.write_table(folder/('已关联设计BOM.csv' if pending else '设计BOM.csv'),groups,
-        ['分组','品名','ERP_ID','位号','Value','规格型号','封装','标准尺寸','装配','设计数量','实装数量'])
+        ['分组','品名','ERP_ID','位号','Value','规格型号','封装','标准尺寸','装配','设计数量','实装数量','工艺提示'])
     summary=f'最小封装 {minimum} · 共 {len(items)} 个位号 · 更新 {changes} · 待核 {len(pending)} · 已关联 {sum(g["设计数量"] for g in groups)}'
+    if n.smt_summary(audit): summary+='\n'+n.smt_summary(audit)
     if pending: summary+='\n待核保留原属性，不计入设计 BOM。'
     return dict(items=items,summary=summary,folder=str(folder),schematic=schematic)
 
@@ -104,7 +105,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path=='/ready':
                 return self.reply({'ready':True})
-            match=re.fullmatch(r'/(preview|verify)/([0-9a-fA-F-]{8,80})/(0402|0603|0805)',self.path)
+            match=re.fullmatch(r'/(preview|verify)/([0-9a-fA-F-]{8,80})/(0201|0402|0603|0805)',self.path)
             if not match: raise ValueError('无效接口')
             stage,uid,minimum=match.groups()
             data=base64.b64decode(self.body(),validate=True)

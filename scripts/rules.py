@@ -3,10 +3,11 @@ from decimal import Decimal
 import re
 
 LARGER_PACKAGES = ["1206", "1210", "2010", "2512"]
-DISABLED_PACKAGES = {"01005", "0201"}
+DISABLED_PACKAGES = {"01005"}
 
 IMPERIAL_ORDER = ["01005", "0201", "0402", "0603", "0805", "1206", "1210", "2010", "2512"]
 AUTO_PACKAGES = ["0402", "0603", "0805"]
+MINIMUMS = ["0201", *AUTO_PACKAGES]  # 0201 requires an explicit package.
 PKG_ALIASES = {
     "SMA(DO-214AC)": "SMA",
     "SMA": "SMA",
