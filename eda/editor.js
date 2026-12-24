@@ -70,6 +70,8 @@ var edaEsbuildExportName = (() => {
    if(!await confirm(message+"\n将保存涉及的图页。请确保已保存其他修改，执行中不要操作工程。"))return "已取消，未写入。\n"+backup
    const current=await eda.dmt_Schematic.getCurrentSchematicInfo()
    if(current?.uuid!==info.uuid||current.parentProjectUuid!==info.parentProjectUuid)throw Error("当前工程已切换")
+   const active=await request("profile/"+info.uuid+"/"+minimum)
+   if(JSON.stringify(active.policy)!==JSON.stringify(plan.policy))throw Error("项目策略已改变，请重新预览")
    const live=await netlist()
    check(plan,live)
    if(JSON.stringify(live)!==JSON.stringify(before))throw Error("预览后网表已变化，请重试")
@@ -104,6 +106,26 @@ var edaEsbuildExportName = (() => {
   }
   catch(e){await eda.sys_Dialog.showInformationMessage(e.message,"物料规范化未完成");return {ok:false,message:e.message}}
  }
- return {activate:()=>{},normalize:()=>start("0201"),preview:()=>start("0201",true),min0402:()=>start("0402"),
+ async function chooseProfile(profile,label){
+  try{
+   if(running)throw Error("请先完成当前规范化")
+   const info=await eda.dmt_Schematic.getCurrentSchematicInfo()
+   if(!info?.uuid)throw Error("请先打开原理图")
+   const msg=(info.parentBoardName||"")+" / "+info.name+"\n"+label+
+    "\n将替换此原理图的最小和优先封装设置，保留禁用料号、电容规则及复用开关。相同 UUID 的副本共享设置。"
+   if(!await new Promise(resolve=>eda.sys_Dialog.showConfirmationMessage(msg,"保存项目策略","保存并预览","取消",resolve)))return
+   const now=await eda.dmt_Schematic.getCurrentSchematicInfo()
+   if(running||now?.uuid!==info.uuid||now.parentProjectUuid!==info.parentProjectUuid)throw Error("当前工程已切换或正在处理")
+   await request("profile/"+info.uuid+"/"+profile)
+   return start("0201",true)
+  }catch(e){await eda.sys_Dialog.showInformationMessage(e.message,"项目策略")}
+ }
+ return {activate:()=>{},
+  standard:()=>chooseProfile("standard","通用研发 · 最小 0402"),
+  hand:()=>chooseProfile("hand","手工焊接 · 最小 0603"),
+  smt:()=>chooseProfile("smt","SMT 量产 · 最小 0402"),
+  dense:()=>chooseProfile("dense","高密度 · 优先 0201，需 SMT"),
+  compatible:()=>chooseProfile("default","兼容模式 · 允许 0201，优先 0402"),
+  normalize:()=>start("0201"),preview:()=>start("0201",true),min0402:()=>start("0402"),
   min0603:()=>start("0603"),min0805:()=>start("0805")}
 })()

@@ -1,0 +1,5 @@
+{
+  "profile": "standard",
+  "reuse": true,
+  "blocked": ["R.0402.47K.1P"]
+}

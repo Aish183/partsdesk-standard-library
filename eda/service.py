@@ -12,6 +12,30 @@ import normalize_design as n
 from build import HOME, build
 OUT=HOME/'BOM'
 
+def profile_path(uid):
+    if not re.fullmatch(r'[0-9a-fA-F-]{8,80}',uid):
+        raise ValueError("原理图编号无效")
+    return HOME/'projects'/(uid+'.json')
+
+
+def load_policy(uid,minimum,lib):
+    return n.policy.configure(n.policy.read(profile_path(uid)),lib,minimum)
+
+
+def set_profile(uid,profile):
+    path=profile_path(uid)
+    options=n.policy.read(path)
+    for field in ('preferred','minimum'):
+        options.pop(field,None)
+    options['profile']=profile
+    active=n.policy.configure(options,n.catalog())
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",dir=path.parent,delete=False) as f:
+        json.dump(options,f,ensure_ascii=False,indent=2)
+    Path(f.name).replace(path)
+    return active
+
+
 def plan(data,schematic,minimum,stage):
     if not re.fullmatch(r'[0-9a-fA-F-]{8,80}',schematic): raise ValueError('原理图编号无效')
     if minimum not in ('0201','0402','0603','0805') or stage not in ('preview','verify'):
@@ -40,17 +64,8 @@ def plan(data,schematic,minimum,stage):
         raise ValueError('快照未包含当前图页，请保存后重试')
     lib=n.catalog()
     n.design_defaults.check_caps(n.design_defaults.DEFAULT_CAPS,lib)
-    settings=HOME/'projects'/(schematic+'.json')
-    if settings.exists():
-        options=json.loads(settings.read_text(encoding='utf-8-sig'))
-        if set(options)-{'minimum','capacitors'}:
-            raise ValueError('项目设置字段有误')
-        if 'capacitors' in options:
-            n.design_defaults.check_caps(options['capacitors'],lib)
-            for row in rows: row['_caps']=options['capacitors']
-        if 'minimum' in options:
-            minimum=options['minimum']
-    groups,audit,_=n.normalize(rows,lib,minimum)
+    config=load_policy(schematic,minimum,lib)
+    groups,audit,_=n.normalize(rows,lib,minimum,config)
     items=[]
     refs=set()
     for row,a in zip(rows,audit):
@@ -81,10 +96,14 @@ def plan(data,schematic,minimum,stage):
     n.write_table(folder/'待核清单.csv',pending,list(audit[0]))
     n.write_table(folder/('已关联设计BOM.csv' if pending else '设计BOM.csv'),groups,
         ['分组','品名','ERP_ID','位号','Value','规格型号','封装','标准尺寸','装配','设计数量','实装数量','工艺提示'])
-    summary=f'最小封装 {minimum} · 共 {len(items)} 个位号 · 更新 {changes} · 待核 {len(pending)} · 已关联 {sum(g["设计数量"] for g in groups)}'
+    n.policy.report(folder,config,audit,lib,n.write_table)
+    summary=n.policy.summary(config,audit)+f'\n共 {len(items)} 个位号 · 更新 {changes} · 待核 {len(pending)} · 已关联 {sum(g["设计数量"] for g in groups)}'
+    conflicts=[r['位号'] for r in audit if n.policy.conflict(r)]
+    if conflicts:
+        summary+='\n冲突项禁止写回，详见策略冲突.csv。' + ', '.join(conflicts[:6])
     if n.smt_summary(audit): summary+='\n'+n.smt_summary(audit)
     if pending: summary+='\n待核保留原属性，不计入设计 BOM。'
-    return dict(items=items,summary=summary,folder=str(folder),schematic=schematic)
+    return dict(items=items,policy=config,summary=summary,folder=str(folder),schematic=schematic)
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self,obj,status=200):
@@ -105,6 +124,13 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path=='/ready':
                 return self.reply({'ready':True})
+            setting=re.fullmatch(r'/profile/([0-9a-fA-F-]{8,80})/(default|standard|hand|smt|dense|0201|0402|0603|0805)',self.path)
+            if setting:
+                self.body()
+                uid,action=setting.groups()
+                config=(load_policy(uid,action,n.catalog()) if action in n.rules.MINIMUMS
+                        else set_profile(uid,action))
+                return self.reply({"policy":config,"path":str(profile_path(uid))})
             match=re.fullmatch(r'/(preview|verify)/([0-9a-fA-F-]{8,80})/(0201|0402|0603|0805)',self.path)
             if not match: raise ValueError('无效接口')
             stage,uid,minimum=match.groups()

@@ -13,6 +13,7 @@ from pathlib import Path
 
 import bom
 from catalog_io import catalog
+import project_policy as policy
 import design_defaults
 import design_special
 import rules
@@ -172,6 +173,12 @@ def resolve(r, value, package, lib, minimum, notes):
     if not is_r and len(tokens)>1 and re.fullmatch(r"\d+(?:\.\d+)?[vV]",tokens[0]):
         tokens.append(tokens.pop(0))
     main = tokens.pop(0).replace("μ", "u").replace("µ", "u")
+    if is_r and main.upper() in policy.RESISTOR_VALUES:
+        if not re.fullmatch(r"R?0402(?:_[1-9][0-9]?)?", package.upper()):
+            raise ValueError("阻值型号与实际封装需核对")
+        main = policy.RESISTOR_VALUES[main.upper()]
+        tokens.append("1%")
+        notes.append("按当前 Value 的完整电阻型号和封装匹配")
     if is_r:
         if not re.fullmatch(r"\d+(?:\.\d+)?(?:[kKMm]?[ΩΩRr]?|[RrKkM]\d+)", main) or re.search(r"MR$", main):
             raise ValueError("请核对阻值及单位")
@@ -285,10 +292,17 @@ def resolve(r, value, package, lib, minimum, notes):
     kinds = ({"RZ"} if not number else {"R", "RP"}) if is_r else {"C"}
     key = "ohm" if is_r else "cap_f"
     packages = [size] if size else rules.allowed_auto_packages(minimum)
+    if not size and r["_policy"]["preferred"] == "0201":
+        packages = ["0201", *packages]
     choices = [m for m in lib.values() if m["品种简称"] in kinds and m["封装尺寸"] in packages
                and math.isclose(m["params"].get(key, 0), number, rel_tol=1e-8)
                and (is_r or m["params"]["volt_v"] >= min_volts)
                and all(m["params"].get(k) == v for k, v in params.items())]
+    allowed = [m for m in choices if m["ERP_ID"] not in r["_policy"]["blocked"]]
+    excluded = [m for m in choices if m["ERP_ID"] in r["_policy"]["blocked"]]
+    if choices and not allowed:
+        raise ValueError("项目禁用料号 " + ", ".join(m["ERP_ID"] for m in choices))
+    choices = allowed
     if min_volts and not choices:
         raise ValueError(f"无满足最低耐压 {min_volts:g}V 的自用规格")
     r["_choices"] = " | ".join(m["规格型号"] for m in choices)
@@ -298,15 +312,31 @@ def resolve(r, value, package, lib, minimum, notes):
             raise ValueError("确认规格与图纸或库不符")
         notes.append("使用本次确认的设计规格")
         return selected[0]
+    # Reuse only a unique, validated FIT part. Never infer a voltage from a different net.
+    reused = [m for m in choices if m["ERP_ID"] in r["_used"]]
+    if len(reused) == 1 and r["_fit"] and not r.get("sku") and (
+            is_r or len(params) == 3):
+        sku = reused[0]["ERP_ID"]
+        if not package and len(r["_used"][sku]) == 1:
+            r["_reuse_fp"] = next(iter(r["_used"][sku]))
+        notes.append("复用项目已用规格 " + sku)
+        return reused[0]
     if not is_r and len(params) < 3:
+        defaults = set(r.get("_caps", design_defaults.DEFAULT_CAPS))
+        if size and any(m["ERP_ID"] in defaults and m["ERP_ID"] in r["_policy"]["blocked"]
+                        for m in excluded):
+            raise ValueError("项目禁用默认电容料号，需指定替代规格")
         default = design_defaults.capacitor(r, choices, size, notes)
+        if default and default in reused and r["_fit"] and not r.get("sku"):
+            notes.append("复用项目已用规格 " + default["ERP_ID"])
         if default:
             return default
         raise ValueError("需补" + "、".join(FIELDS[k] for k in expected if k not in params))
     if not choices:
         raise ValueError("当前设计参数无对应自用料号")
     if not size:
-        size = min((m["封装尺寸"] for m in choices), key=rules.pkg_rank)
+        preferred = r["_policy"]["preferred"]
+        size = min((m["封装尺寸"] for m in choices), key=lambda p: (p != preferred, rules.pkg_rank(p)))
         notes.append("按项目默认封装 " + size)
         choices = [m for m in choices if m["封装尺寸"] == size]
     if len(choices) != 1:
@@ -338,7 +368,29 @@ def smt_summary(audit):
     return f"{SMT}，含待核共 {len(fit)} 个位号（{', '.join(fit[:8])}{'…' if len(fit)>8 else ''}）"
 
 
-def normalize(rows, lib, minimum="0201"):
+def normalize(rows, lib, minimum="0201", options=None):
+    config = policy.configure(options or {}, lib, minimum)
+    prepared = [dict(r, _policy=config, _used=set()) for r in rows]
+    for r in prepared:
+        if "capacitors" in config:
+            r["_caps"] = config["capacitors"]
+    first = _pass(prepared, lib, config["minimum"])
+    if not config["reuse"]:
+        return first
+    used = defaultdict(set)
+    for a in first[1]:
+        sku = a["ERP_ID"]
+        if (a["装配"] == "FIT" and a["处理"] == "一致" and a["原封装"]
+                and sku and lib[sku]["品种简称"] in {"R","RZ","C"}):
+            used[sku].add(a["原封装"])
+    if not used:
+        return first
+    for r in prepared:
+        r["_used"] = used
+    return _pass(prepared, lib, config["minimum"])
+
+
+def _pass(rows, lib, minimum):
     if not rows:
         raise ValueError("未找到器件，未输出空 BOM")
     if minimum not in rules.MINIMUMS:
@@ -373,9 +425,14 @@ def normalize(rows, lib, minimum="0201"):
                 raise ValueError("数量与位号不符")
             if state == "REVIEW":
                 raise ValueError(msg.split("，")[0])
+            r["_fit"] = state == "FIT"
+            policy.check_size(package, minimum)
             if not clean or clean == "NC":
                 raise ValueError("缺少当前设计值")
             candidate = resolve(r, clean, package, lib, minimum, notes)
+            policy.check_size(candidate["封装尺寸"], minimum)
+            if candidate["ERP_ID"] in r["_policy"]["blocked"]:
+                raise ValueError("项目禁用料号 " + candidate["ERP_ID"])
             if r.get("_confirmed") and r["_confirmed"] != candidate["规格型号"]:
                 raise ValueError("确认规格与当前参数或封装不一致")
             m = candidate
@@ -390,7 +447,7 @@ def normalize(rows, lib, minimum="0201"):
         if m:
             status = ("新增" if not r.get("sku") else "换号" if r["sku"] != sku else
                       "更新规格" if r.get("spec") != spec else "一致")
-            fp = package or m["封装尺寸"]
+            fp = package or r.get("_reuse_fp") or m["封装尺寸"]
             groups[sku, state, fp].extend(refs)
             if "_id" in r:
                 changes[r["_id"]] = {"ERP_ID": sku, "规格型号": spec}
@@ -450,7 +507,7 @@ def apply_confirmations(file, rows, digest):
             if not choice:
                 continue
             if a["来源校验"] != digest:
-                raise ValueError("源图或封装下限已变化，请用最新确认表")
+                raise ValueError("源图或项目物料策略已变化，请用最新确认表")
             for ref in bom.split_refs(a["位号"]):
                 if ref in selected:
                     raise ValueError("确认位号重复 " + ref)
@@ -467,31 +524,26 @@ def apply_confirmations(file, rows, digest):
 
 
 def run(path, dest, minimum="0201", copy=False, confirm=None, defaults="auto"):
-    digest = hashlib.sha256(path.read_bytes() + minimum.encode()).hexdigest()
     rows, project = read_input(path)
     lib = catalog()
-    local = path.with_suffix(".defaults.json")
-    caps = None
+    settings = policy.read(path.with_suffix(".defaults.json"))
     if defaults == "off":
-        caps = []
-    elif local.is_file() and defaults == "auto":
-        settings = json.loads(local.read_text(encoding="utf-8-sig"))
-        if not isinstance(settings,dict) or set(settings) != {"capacitors"}:
-            raise ValueError("项目默认文件仅支持 capacitors 字段")
-        caps = settings["capacitors"]
-        design_defaults.check_caps(caps, lib)
+        settings["capacitors"] = []
+        for r in rows:
+            r["_mt16h"] = False
+    config = policy.configure(settings, lib, minimum)
+    minimum = config["minimum"]
+    digest = hashlib.sha256(path.read_bytes() + json.dumps({k:v for k,v in config.items() if k != "capacitors"},sort_keys=True).encode()).hexdigest()
     design_defaults.check_caps(design_defaults.DEFAULT_CAPS, lib)
-    for r in rows:
-        if caps is not None:
-            r["_caps"] = caps
     if defaults not in ("auto", "off"):
         raise ValueError("未知的设计参数模板")
     if confirm:
         apply_confirmations(confirm, rows, digest)
-    result, audit, changes = normalize(rows, lib, minimum)
+    result, audit, changes = normalize(rows, lib, minimum, config)
     pending = [a for a in audit if a["处理"] == "待核"]
     features = [a for a in audit if a["装配"]=="PCB"]
     dest.mkdir(parents=True, exist_ok=False)
+    policy.report(dest, config, audit, lib, write_table)
     if features:
         write_table(dest / "板面特征.csv", features, list(audit[0]))
     name = "设计BOM_部分已确认.csv" if pending else "设计BOM.csv"
@@ -504,9 +556,10 @@ def run(path, dest, minimum="0201", copy=False, confirm=None, defaults="auto"):
     summary = (f"{path.name} 共 {len(rows)} 行，已规范 {len(rows)-len(pending)-len(features)} 行，板面特征 {len(features)} 行，待核 {len(pending)} 行，合并为 {len(grouped)} 组。\n"
                f"最小封装 {minimum}。设计 BOM 共 {len(result)} 组，已确认实装 {sum(g['实装数量'] for g in result)} 件。\n"
                "设计 BOM 仅含已确认行。待核项可填写分组确认表，或补齐原图后重跑。DNP 不计入实装。\n")
+    summary += policy.summary(config, audit) + "\n"
     if smt_summary(audit):
         summary += smt_summary(audit) + "\n"
-    if caps is None or caps:
+    if config.get("capacitors", True):
         count = sum("容值与封装默认规格" in a["说明"] for a in audit)
         summary += f"电容默认规则补齐 {count} 行电容。以变更对照为准，仍需按实际电路检查裕量。\n"
     if copy and project and changes:

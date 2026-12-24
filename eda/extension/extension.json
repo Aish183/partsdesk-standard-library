@@ -2,7 +2,7 @@
   "name": "partsdesk-community",
   "uuid": "0e96f85b7aea42d4aa733ff69ece2c69",
   "displayName": "PartsDesk 社区版",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "PartsDesk",
   "description": "本机物料库预览、规范化当前原理图并导出设计 BOM",
   "engines": {
@@ -45,6 +45,31 @@
             "id": "pd0805",
             "title": "本次最小封装 0805",
             "registerFn": "min0805"
+          },
+          {
+            "id": "pdProfilestandard",
+            "title": "记住策略 · 通用研发 · 最小 0402",
+            "registerFn": "standard"
+          },
+          {
+            "id": "pdProfilehand",
+            "title": "记住策略 · 手工焊接 · 最小 0603",
+            "registerFn": "hand"
+          },
+          {
+            "id": "pdProfilesmt",
+            "title": "记住策略 · SMT 量产 · 最小 0402",
+            "registerFn": "smt"
+          },
+          {
+            "id": "pdProfiledense",
+            "title": "记住策略 · 高密度 · 优先 0201",
+            "registerFn": "dense"
+          },
+          {
+            "id": "pdProfilecompatible",
+            "title": "记住策略 · 兼容模式 · 允许 0201",
+            "registerFn": "compatible"
           }
         ]
       }
