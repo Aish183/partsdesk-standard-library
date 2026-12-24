@@ -1,0 +1,11 @@
+{"ERP_ID": "ISO.DIG.ADUM1201ARZ.SOIC-8", "品种简称": "ISO", "品名": "数字隔离器", "Value": "ADUM1201ARZ", "规格型号": "ADUM1201ARZ SOIC-8", "封装尺寸": "SOIC-8", "封装原文参考": "SOIC-8", "BOM分组": "ISO", "BOM数值排序": 0.0, "params": {}}
+{"ERP_ID": "ISO.DIG.CA-IS3720HS", "品种简称": "ISO", "品名": "数字隔离器", "Value": "CA-IS3720HS", "规格型号": "CA-IS3720HS SOIC-8", "封装尺寸": "SOIC-8", "封装原文参考": "SOIC-8", "BOM分组": "ISO", "BOM数值排序": 0.0, "params": {}}
+{"ERP_ID": "ISO.DIG.ISO7721DR", "品种简称": "ISO", "品名": "数字隔离器", "Value": "ISO7721DR", "规格型号": "ISO7721DR SOIC-8", "封装尺寸": "SOIC-8", "封装原文参考": "SOIC-8", "BOM分组": "ISO", "BOM数值排序": 0.0, "params": {}}
+{"ERP_ID": "ISO.DIG.ISO7742DWR", "品种简称": "ISO", "品名": "数字隔离器", "Value": "ISO7742DWR", "规格型号": "ISO7742DWR SOIC-16-300mil", "封装尺寸": "SOIC-16-300mil", "封装原文参考": "SOIC-16-300mil", "BOM分组": "ISO", "BOM数值排序": 0.0, "params": {}}
+{"ERP_ID": "ISO.DIG.NSIP8942W1-DSWR", "品种简称": "ISO", "品名": "数字隔离器", "Value": "NSIP8942W1-DSWR", "规格型号": "NSIP8942W1-DSWR SOP-16", "封装尺寸": "SOP-16", "封装原文参考": "SOP-16", "BOM分组": "ISO", "BOM数值排序": 0.0, "params": {}, "design_mode": "MODEL"}
+{"ERP_ID": "ISO.OPTO.EL357C", "品种简称": "OPTO", "品名": "光电耦合器", "Value": "EL357C", "规格型号": "EL357C SOP-4", "封装尺寸": "SOP-4", "封装原文参考": "SOP-4", "BOM分组": "ISO.OPTO", "BOM数值排序": 0.0, "params": {}}
+{"ERP_ID": "ISO.OPTO.LTV-357T-B", "品种简称": "OPTO", "品名": "光电耦合器", "Value": "LTV-357T-B", "规格型号": "LTV-357T-B SOP-4-2.54mm", "封装尺寸": "SOP-4-2.54mm", "封装原文参考": "SOP-4-2.54mm", "BOM分组": "ISO.OPTO", "BOM数值排序": 0.0, "params": {}}
+{"ERP_ID": "ISO.OPTO.LTV-357T-C", "品种简称": "OPTO", "品名": "光电耦合器", "Value": "LTV-357T-C", "规格型号": "LTV-357T-C SOP-4", "封装尺寸": "SOP-4", "封装原文参考": "SOP-4", "BOM分组": "ISO.OPTO", "BOM数值排序": 0.0, "params": {}, "design_mode": "MODEL"}
+{"ERP_ID": "ISO.OPTO.LTV-817S-TA1-C", "品种简称": "OPTO", "品名": "光电耦合器", "Value": "LTV-817S-TA1-C", "规格型号": "LTV-817S-TA1-C SMD-4P", "封装尺寸": "SMD-4P", "封装原文参考": "SMD-4P", "BOM分组": "ISO.OPTO", "BOM数值排序": 0.0, "params": {}}
+{"ERP_ID": "ISO.OPTO.PC817B", "品种简称": "OPTO", "品名": "光电耦合器", "Value": "PC817B", "规格型号": "PC817B SMD-4P", "封装尺寸": "SMD-4P", "封装原文参考": "SMD-4P", "BOM分组": "ISO.OPTO", "BOM数值排序": 0.0, "params": {}}
+{"ERP_ID": "ISO.OPTO.PC817CS", "品种简称": "OPTO", "品名": "光电耦合器", "Value": "PC817CS", "规格型号": "PC817CS SOP-4", "封装尺寸": "SOP-4", "封装原文参考": "SOP-4", "BOM分组": "ISO.OPTO", "BOM数值排序": 0.0, "params": {}}

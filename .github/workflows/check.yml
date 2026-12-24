@@ -1,0 +1,16 @@
+name: Validate library
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B scripts/catalog_io.py --export dist
+      - run: python3 -B -m unittest discover -s tests
+      - run: python3 -B scripts/normalize_design.py examples/demo.csv
+      - run: node --check eda/editor.js

@@ -1,0 +1,4 @@
+{"ERP_ID": "RELAY.G5NB-1A-E-DC5", "品种简称": "RELAY", "品名": "继电器", "Value": "G5NB-1A-E DC5", "规格型号": "G5NB-1A-E DC5 20.4x7mm", "封装尺寸": "20.4x7mm", "封装原文参考": "Through Hole,20.4x7mm", "BOM分组": "RELAY", "BOM数值排序": 0.0, "params": {}}
+{"ERP_ID": "RELAY.SIG.HFD4_12-SR", "品种简称": "SIGRELAY", "品名": "信号继电器", "Value": "HFD4/12-SR", "规格型号": "HFD4/12-SR 10x6.5mm", "封装尺寸": "10x6.5mm", "封装原文参考": "SMD,10x6.5mm", "BOM分组": "RELAY.SIGRELAY", "BOM数值排序": 0.0, "params": {}}
+{"ERP_ID": "RELAY.SRD-05VDC-SL-C", "品种简称": "RELAY", "品名": "继电器", "Value": "SRD-05VDC-SL-C", "规格型号": "SRD-05VDC-SL-C 19.2x15.6mm", "封装尺寸": "19.2x15.6mm", "封装原文参考": "Through Hole,19.2x15.6mm", "BOM分组": "RELAY", "BOM数值排序": 0.0, "params": {}}
+{"ERP_ID": "RELAY.SRD-12VDC-SL-C", "品种简称": "RELAY", "品名": "继电器", "Value": "SRD-12VDC-SL-C", "规格型号": "SRD-12VDC-SL-C 19.2x15.6mm", "封装尺寸": "19.2x15.6mm", "封装原文参考": "Through Hole,19.2x15.6mm", "BOM分组": "RELAY", "BOM数值排序": 0.0, "params": {}}
